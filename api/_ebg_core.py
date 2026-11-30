@@ -102,6 +102,18 @@ def normalize_data(data):
     return data
 
 
+def clean_mentions(data, raw, text):
+    """[{uid, name}] for teammates mentioned as @Name in text. Unknown or removed people are dropped."""
+    out, seen = [], set()
+    for uid in raw if isinstance(raw, list) else []:
+        uid = str(uid.get("uid") if isinstance(uid, dict) else uid or "")
+        member = find_member(data, uid=uid) if ID_RE.match(uid) else None
+        if member and uid not in seen and f"@{member.get('displayName', '')}" in text:
+            seen.add(uid)
+            out.append({"uid": uid, "name": member.get("displayName", "")})
+    return out[:20]
+
+
 def brand_slug(name):
     return "brd_" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40]
 
@@ -1117,6 +1129,7 @@ class Api:
                 task.setdefault("comments", []).append({
                     "id": "cmt_" + secrets.token_hex(6), "author": ctx.name, "authorId": ctx.uid,
                     "text": text, "timestamp": now_iso(),
+                    "mentions": clean_mentions(data, comment.get("mentions"), text),
                 })
 
         # Project messages (the Messages tab)
@@ -1131,6 +1144,7 @@ class Api:
             data["messages"].append({
                 "id": "msg_" + secrets.token_hex(6), "project": project,
                 "author": ctx.name, "authorId": ctx.uid, "text": text, "timestamp": now_iso(),
+                "mentions": clean_mentions(data, message.get("mentions"), text),
             })
             data["messages"] = data["messages"][-MAX_MESSAGES:]
 
