@@ -15,7 +15,7 @@ import webbrowser
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(DIR, "api"))
-from _ebg_core import Api, FileStorage, Result, upgrade_data  # noqa: E402
+from _ebg_core import Api, BinaryResponse, FileStorage, Result, upgrade_data  # noqa: E402
 
 PORT = int(os.environ.get("EBG_PORT", "8090"))
 PUBLIC_FILES = {"/", "/index.html"}
@@ -37,7 +37,7 @@ class EBGHandler(http.server.SimpleHTTPRequestHandler):
         super().log_message(fmt, *args)
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+        self.send_header("Cache-Control", getattr(self, "cache_control", None) or "no-cache, no-store, must-revalidate")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "same-origin")
@@ -52,9 +52,13 @@ class EBGHandler(http.server.SimpleHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", 0) or 0)
             body = self.rfile.read(min(length, 6 * 1024 * 1024)) if length else b""
         status, payload = API.handle(method, self.path_only(), self.headers, body, self.client_address[0])
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        if isinstance(payload, BinaryResponse):  # e.g. a brand logo
+            raw, content_type = payload.body, payload.content_type
+            self.cache_control = payload.cache_control
+        else:
+            raw, content_type = json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8"
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)

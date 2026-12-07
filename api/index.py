@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _ebg_core import Api, storage_from_env  # noqa: E402
+from _ebg_core import Api, BinaryResponse, storage_from_env  # noqa: E402
 
 
 def resolve_path(raw_path):
@@ -35,11 +35,14 @@ class handler(BaseHTTPRequestHandler):  # Vercel looks for a class named `handle
             body = self.rfile.read(min(length, 6 * 1024 * 1024)) if length else b""
         api = Api(storage_from_env(), background_webhooks=False)
         status, payload = api.handle(method, resolve_path(self.path), self.headers, body, client_ip(self))
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        if isinstance(payload, BinaryResponse):  # e.g. a brand logo
+            raw, content_type, cache = payload.body, payload.content_type, payload.cache_control
+        else:
+            raw, content_type, cache = json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", "no-store"
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(raw)

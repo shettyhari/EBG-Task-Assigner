@@ -5,3 +5,5 @@ __pycache__/
 data.backup*.json
 # Live workspace data (contains password hashes) - never commit
 data.json
+# Uploaded brand logos (local server only)
+uploads/

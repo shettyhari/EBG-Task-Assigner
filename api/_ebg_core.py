@@ -6,6 +6,7 @@ Used by both:
 
 The leading underscore stops Vercel from turning this file into its own endpoint.
 """
+import base64
 import calendar
 import hashlib
 import hmac
@@ -72,6 +73,37 @@ MAX_MESSAGES = 2000
 # Brands offered when creating tasks; Admins can add, rename and remove them
 DEFAULT_BRANDS = ["EBG Performance", "EBG Retail", "Brand Alpha", "Brand Beta", "Brand Gamma"]
 MAX_BRAND_NAME = 60
+# Brand logos: resized in the browser; only raster images are accepted (an SVG can carry scripts)
+MAX_LOGO_BYTES = 200 * 1024
+LOGO_TYPES = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff", "image/webp": b"RIFF"}
+BRAND_ID_RE = re.compile(r"^brd_[a-z0-9-]{1,80}$")
+
+
+class BinaryResponse:
+    """A non-JSON response (e.g. a logo image)."""
+
+    def __init__(self, body, content_type, cache_control="no-store"):
+        self.body = body
+        self.content_type = content_type
+        self.cache_control = cache_control
+
+
+def decode_logo(data_url):
+    """Validate a data: URL holding a PNG/JPEG/WebP image. Returns (bytes, content_type)."""
+    m = re.match(r"^data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$", str(data_url or ""))
+    if not m:
+        raise ApiError(400, "Logo must be a PNG, JPG or WebP image.")
+    content_type = m.group(1)
+    try:
+        raw = base64.b64decode(re.sub(r"\s+", "", m.group(2)), validate=True)
+    except (ValueError, base64.binascii.Error):
+        raise ApiError(400, "The logo file could not be read.")
+    if len(raw) > MAX_LOGO_BYTES:
+        raise ApiError(400, "Logo is too large. Please use an image under 200 KB.")
+    magic = LOGO_TYPES[content_type]
+    if not raw.startswith(magic) or (content_type == "image/webp" and raw[8:12] != b"WEBP"):
+        raise ApiError(400, "That file is not a valid PNG, JPG or WebP image.")
+    return raw, content_type
 
 
 class ApiError(Exception):
@@ -312,6 +344,38 @@ class FileStorage:
             if len(self.sessions) != before:
                 self._save_sessions()
 
+    # binary files (brand logos), kept next to data.json in uploads/
+    def _blob_path(self, key):
+        safe = re.sub(r"[^A-Za-z0-9_-]", "_", key)
+        return os.path.join(os.path.dirname(self.data_file), "uploads", safe)
+
+    def put_blob(self, key, body, content_type):
+        path = self._blob_path(key)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self._write(path + ".json", {"contentType": content_type})
+        tmp = path + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(body)
+        os.replace(tmp, path)
+
+    def get_blob(self, key):
+        path = self._blob_path(key)
+        try:
+            with open(path + ".json", "r", encoding="utf-8") as f:
+                content_type = json.load(f)["contentType"]
+            with open(path, "rb") as f:
+                return f.read(), content_type
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def delete_blob(self, key):
+        path = self._blob_path(key)
+        for p in (path, path + ".json"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
     # login throttling
     def locked_seconds(self, key):
         rec = self.failures.get(key)
@@ -431,6 +495,20 @@ class RedisStorage:
             self.pipeline(cmds)
 
     # login throttling
+    # binary files (brand logos), stored base64 under their own key
+    def put_blob(self, key, body, content_type):
+        self.cmd("SET", f"{self.p}:blob:{key}", json.dumps({"ct": content_type, "b64": base64.b64encode(body).decode("ascii")}))
+
+    def get_blob(self, key):
+        raw = self.cmd("GET", f"{self.p}:blob:{key}")
+        if not raw:
+            return None
+        rec = json.loads(raw)
+        return base64.b64decode(rec["b64"]), rec["ct"]
+
+    def delete_blob(self, key):
+        self.cmd("DEL", f"{self.p}:blob:{key}")
+
     def _fk(self, key):
         return f"{self.p}:fail:{key[0]}:{key[1]}"
 
@@ -894,6 +972,13 @@ class Api:
 
     # ---- GET ---------------------------------------------------------------
     def get(self, path, token):
+        if path.startswith("/api/brand-logo/"):
+            # Public so <img> tags can load it; URLs carry ?v=<version>, so they can be cached for long
+            brand_id = path[len("/api/brand-logo/"):]
+            blob = self.storage.get_blob("brandlogo_" + brand_id) if BRAND_ID_RE.match(brand_id) else None
+            if not blob:
+                raise ApiError(404, "No logo for this brand.")
+            return 200, BinaryResponse(blob[0], blob[1], "public, max-age=31536000, immutable")
         if path == "/api/bootstrap":
             # Public: lets the sign-up form know whether the first Admin still has to register
             return 200, {"hasAdmin": has_admin(self.storage.read()), "server": "ebg"}
@@ -924,6 +1009,8 @@ class Api:
             return self.change_password(body, token)
         if path == "/api/admin/reset-password":
             return self.admin_reset_password(body, token)
+        if path == "/api/admin/brand-logo":
+            return self.admin_brand_logo(body, token)
         if path == "/api/admin/provision":
             return self.admin_provision(body, token)
         if path == "/api/data":
@@ -1016,6 +1103,35 @@ class Api:
             res.after.append(lambda: self.storage.revoke_email(email, keep_token=token))
             res.after.append(lambda: self.storage.clear_failures(email))
             return res
+
+        return self.run(fn)
+
+    def admin_brand_logo(self, body, token):
+        data = self.storage.read()
+        ctx = self.caller(data, token)
+        if not ctx.is_admin:
+            raise ApiError(403, "Only an Admin can change brand logos.")
+        brand_id = str(body.get("id") or "")
+        if not any(b["id"] == brand_id for b in brand_list(data)):
+            raise ApiError(404, "That brand no longer exists.")
+        key = "brandlogo_" + brand_id
+        if body.get("remove"):
+            self.storage.delete_blob(key)
+            version = None
+        else:
+            raw, content_type = decode_logo(body.get("image"))
+            self.storage.put_blob(key, raw, content_type)
+            version = int(time.time() * 1000)
+
+        def fn(d):
+            brand = next((b for b in brand_list(d) if b["id"] == brand_id), None)
+            if brand is None:
+                raise ApiError(404, "That brand no longer exists.")
+            if version:
+                brand["logoVersion"] = version
+            else:
+                brand.pop("logoVersion", None)
+            return Result(200, {"success": True, "data": view_for(d, True)}, changed=True)
 
         return self.run(fn)
 
@@ -1154,6 +1270,7 @@ class Api:
                     if len(brands) == 1:
                         raise ApiError(400, "Keep at least one brand so tasks can be created.")
                     data["brands"] = [b for b in brands if b is not target]
+                    res.after.append(lambda bid=target["id"]: self.storage.delete_blob("brandlogo_" + bid))
 
         # Tasks: create, or update only the fields that were sent
         if isinstance(patch.get("tasks"), list):

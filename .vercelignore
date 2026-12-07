@@ -10,3 +10,5 @@ scratch/
 __pycache__/
 api/__pycache__/
 DEPLOY.md
+# Uploaded brand logos (local server only)
+uploads/

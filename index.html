@@ -1702,7 +1702,7 @@
             <div class="px-5 py-4 border-b border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-between">
                 <div>
                     <h3 class="text-sm font-bold text-[#18181B] dark:text-white flex items-center gap-2"><i data-lucide="tags" class="w-4 h-4"></i> Manage brands</h3>
-                    <p class="text-[11px] text-[#71717A] mt-0.5">Brands appear in the task form and filters. Renaming updates existing tasks.</p>
+                    <p class="text-[11px] text-[#71717A] mt-0.5">Brands appear in the task form and filters. Click a logo to upload one. Renaming updates existing tasks.</p>
                 </div>
                 <button type="button" onclick="closeBrandManager()" class="p-1 rounded text-[#71717A] hover:text-[#18181B] dark:hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
@@ -2638,7 +2638,7 @@
                 <div class="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <span class="font-mono text-[10px] font-semibold text-[#71717A]">${escapeHtml(task.code || 'EBG')}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/50">${escapeHtml(task.brand || 'EBG Performance')}</span>
+                        ${brandChipHtml(task.brand || 'EBG Performance')}
                         ${task.format ? `
                             <span class="px-1.5 py-0.5 rounded text-[9px] font-semibold ${isReel ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'}">
                                 ${escapeHtml(isReel ? 'Reel 9:16' : task.format.split(' ')[0])}
@@ -2731,7 +2731,7 @@
             tr.innerHTML = `
                 <td class="py-3 px-4 font-mono text-[11px] font-semibold text-[#111113] dark:text-white">${escapeHtml(task.code || 'EBG')}</td>
                 <td class="py-3 px-4 font-semibold text-[#18181B] dark:text-zinc-100">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/50">${escapeHtml(task.brand || 'EBG Performance')}</span>
+                    ${brandChipHtml(task.brand || 'EBG Performance')}
                 </td>
                 <td class="py-3 px-4">
                     <div class="font-semibold text-[#18181B] dark:text-white flex items-center gap-1.5 flex-wrap">
@@ -3202,7 +3202,7 @@
             document.getElementById('detail-tag').textContent = projectName(task.tag);
             populateProjectSelects();
             const brandEl = document.getElementById('detail-brand');
-            if (brandEl) brandEl.textContent = task.brand || 'EBG Performance';
+            if (brandEl) brandEl.innerHTML = `<span class="inline-flex items-center gap-1.5">${brandLogoHtml(task.brand || 'EBG Performance', 16, 'rounded-full')}${escapeHtml(task.brand || 'EBG Performance')}</span>`;
             const formatEl = document.getElementById('detail-format');
             if (formatEl) formatEl.textContent = task.format || 'Deliverable';
 
@@ -4053,7 +4053,7 @@
                 section.innerHTML = `
                     <div class="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
                         <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#111113] dark:bg-white text-white dark:text-[#111113] shadow-2xs">${escapeHtml(brand)}</span>
+                            <span class="inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-md text-xs font-bold bg-[#111113] dark:bg-white text-white dark:text-[#111113] shadow-2xs">${brandLogoHtml(brand, 22)}${escapeHtml(brand)}</span>
                             <span class="text-xs text-[#71717A]">${tasks.length} Deliverable(s)</span>
                         </div>
                         <button onclick="openCreateTaskModalForDesign(${jsArg(brand)})" class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center gap-1">
@@ -4661,7 +4661,7 @@
                     <span class="hidden md:flex items-center gap-1.5 min-w-0">${t.assigneeId ? avatarHtml(t.assigneeName, t.assigneeId, 22) : ''}<span class="truncate text-xs text-zinc-600 dark:text-zinc-300">${escapeHtml(t.assigneeName || 'Unassigned')}</span></span>
                     <span class="text-xs ${due.cls}">${escapeHtml(due.text || '—')}</span>
                     <span class="hidden md:inline"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${getPriorityBadgeClass(t.priority)}">${escapeHtml(t.priority || '')}</span></span>
-                    <span class="hidden md:block text-xs text-zinc-500 truncate">${escapeHtml(t.brand || '')}</span>
+                    <span class="hidden md:flex items-center gap-1.5 min-w-0 text-xs text-zinc-500">${t.brand ? brandLogoHtml(t.brand, 18) : ''}<span class="truncate">${escapeHtml(t.brand || '')}</span></span>
                 </div>`;
             };
             box.innerHTML = header + PROJECT_STATUSES.map(status => {
@@ -4907,11 +4907,16 @@
                     </form>`;
                 }
                 return `<div class="px-5 py-2.5 flex items-center gap-3">
-                    <span class="w-7 h-7 rounded-md flex items-center justify-center text-white text-[10px] font-bold shrink-0" style="background:${avatarColor(b.id)}">${escapeHtml(getInitials(b.name))}</span>
+                    <button type="button" onclick="chooseBrandLogo(${jsArg(b.id)})" class="relative group shrink-0" title="${b.logoVersion ? 'Change logo' : 'Upload logo'}">
+                        ${brandLogoHtml(b.name, 36, 'rounded-md')}
+                        <span class="absolute inset-0 rounded-md bg-black/50 text-white hidden group-hover:flex items-center justify-center"><i data-lucide="upload" class="w-3.5 h-3.5"></i></span>
+                    </button>
                     <div class="flex-1 min-w-0">
                         <div class="text-sm font-medium text-[#18181B] dark:text-white truncate">${escapeHtml(b.name)}</div>
                         <div class="text-[11px] text-[#71717A]">${count} task${count === 1 ? '' : 's'}</div>
                     </div>
+                    <button type="button" onclick="chooseBrandLogo(${jsArg(b.id)})" class="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1" title="Upload logo"><i data-lucide="image-up" class="w-3.5 h-3.5"></i>${b.logoVersion ? 'Change logo' : 'Add logo'}</button>
+                    ${b.logoVersion ? `<button type="button" onclick="removeBrandLogo(${jsArg(b.id)})" class="p-1.5 rounded-md text-zinc-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950" title="Remove logo"><i data-lucide="image-off" class="w-3.5 h-3.5"></i></button>` : ''}
                     <button type="button" onclick="startRenameBrand(${jsArg(b.id)})" class="p-1.5 rounded-md text-zinc-500 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800" title="Rename"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                     <button type="button" onclick="removeBrand(${jsArg(b.id)})" class="p-1.5 rounded-md text-zinc-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950" title="Remove"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>`;
@@ -5212,7 +5217,7 @@
                 brandBox.innerHTML = orgBrands.map(b => {
                     const count = orgTasks.filter(t => t.brand === b.name).length;
                     return `<div class="px-4 py-2.5 flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-md flex items-center justify-center text-white text-[10px] font-bold shrink-0" style="background:${avatarColor(b.id)}">${escapeHtml(getInitials(b.name))}</span>
+                        <button type="button" onclick="chooseBrandLogo(${jsArg(b.id)})" class="shrink-0" title="${b.logoVersion ? 'Change logo' : 'Upload logo'}">${brandLogoHtml(b.name, 30, 'rounded-md')}</button>
                         <span class="flex-1 text-sm text-zinc-900 dark:text-white">${escapeHtml(b.name)}</span>
                         <span class="text-xs text-zinc-500">${count} task${count === 1 ? '' : 's'}</span>
                     </div>`;
@@ -5329,6 +5334,122 @@
                 ids.forEach((id, i) => { const el = document.getElementById(id); if (el) el.value = saved[i]; });
                 filterOnlyMine = mine; filterOnlyUrgent = urgent;
             }
+        }
+
+
+        // =====================================================================
+        // BRAND LOGOS: uploaded by Admins, shown next to brand names
+        // =====================================================================
+        const LOGO_MAX_PX = 256;
+        const LOGO_MAX_BYTES = 200 * 1024;
+        let logoUploadBrandId = null;
+
+        Object.assign(window, { chooseBrandLogo, removeBrandLogo, handleBrandLogoFile });
+
+        function brandByName(name) {
+            return orgBrands.find(b => b.name === name);
+        }
+        function brandLogoUrl(brand) {
+            return brand && brand.logoVersion ? `/api/brand-logo/${encodeURIComponent(brand.id)}?v=${brand.logoVersion}` : '';
+        }
+        // Square logo, or coloured initials when there is no logo (or it fails to load)
+        function brandLogoHtml(name, size = 16, rounded = 'rounded') {
+            const brand = brandByName(name);
+            const url = brandLogoUrl(brand);
+            const initials = `<span class="inline-flex items-center justify-center ${rounded} text-white font-bold shrink-0" style="width:${size}px;height:${size}px;font-size:${Math.max(7, Math.round(size * 0.4))}px;background:${avatarColor(brand ? brand.id : name)}">${escapeHtml(getInitials(name || '?'))}</span>`;
+            if (!url) return initials;
+            return `<img src="${escapeHtml(url)}" alt="" loading="lazy" class="${rounded} object-contain bg-white shrink-0 ring-1 ring-zinc-200 dark:ring-zinc-700" style="width:${size}px;height:${size}px" onerror="this.replaceWith(Object.assign(document.createElement('span'), {className: 'hidden'}))">`;
+        }
+        // Pill with logo + brand name (task cards, lists, drawer)
+        function brandChipHtml(name, extraClass = '') {
+            if (!name) return '';
+            return `<span class="inline-flex items-center gap-1 pl-0.5 pr-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/50 max-w-full ${extraClass}">${brandLogoHtml(name, 14, 'rounded-full')}<span class="truncate">${escapeHtml(name)}</span></span>`;
+        }
+
+        function chooseBrandLogo(id) {
+            if (!isCurrentUserAdmin()) {
+                showToast("Only an Admin can change brand logos.", "error");
+                return;
+            }
+            logoUploadBrandId = id;
+            let input = document.getElementById('brand-logo-file');
+            if (!input) {
+                input = document.createElement('input');
+                input.type = 'file';
+                input.id = 'brand-logo-file';
+                input.accept = 'image/png,image/jpeg,image/webp,image/svg+xml,image/gif';
+                input.className = 'hidden';
+                input.addEventListener('change', () => handleBrandLogoFile(input));
+                document.body.appendChild(input);
+            }
+            input.value = '';
+            input.click();
+        }
+
+        // Shrink to fit 256x256 and re-encode as PNG (or WebP if PNG is too big). SVGs become PNGs.
+        function imageFileToDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('read'));
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('decode'));
+                    img.onload = () => {
+                        const w = img.naturalWidth || LOGO_MAX_PX, h = img.naturalHeight || LOGO_MAX_PX;
+                        const scale = Math.min(1, LOGO_MAX_PX / Math.max(w, h));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(w * scale));
+                        canvas.height = Math.max(1, Math.round(h * scale));
+                        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                        let url = canvas.toDataURL('image/png');
+                        if (url.length * 0.75 > LOGO_MAX_BYTES) url = canvas.toDataURL('image/webp', 0.85);
+                        if (!url.startsWith('data:image/webp') && url.length * 0.75 > LOGO_MAX_BYTES) url = canvas.toDataURL('image/jpeg', 0.85);
+                        resolve(url);
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleBrandLogoFile(input) {
+            const file = input.files && input.files[0];
+            const brandId = logoUploadBrandId;
+            if (!file || !brandId) return;
+            if (file.size > 5 * 1024 * 1024) {
+                showToast("That image is over 5 MB. Please choose a smaller file.", "error");
+                return;
+            }
+            let dataUrl;
+            try {
+                dataUrl = await imageFileToDataUrl(file);
+            } catch {
+                showToast("That file couldn't be read as an image. Use PNG, JPG, WebP or SVG.", "error");
+                return;
+            }
+            await sendBrandLogo({ id: brandId, image: dataUrl }, 'Logo updated.');
+        }
+
+        async function removeBrandLogo(id) {
+            const brand = orgBrands.find(b => b.id === id);
+            if (!brand || !confirm(`Remove the logo for "${brand.name}"?`)) return;
+            await sendBrandLogo({ id, remove: true }, 'Logo removed.');
+        }
+
+        async function sendBrandLogo(body, okMessage) {
+            showLoading(body.remove ? 'Removing logo...' : 'Uploading logo...');
+            let r = null;
+            try {
+                r = await apiFetch('/api/admin/brand-logo', { method: 'POST', body: JSON.stringify(body) });
+            } catch {}
+            hideLoading();
+            if (!r || !r.ok) {
+                if (!r || r.status !== 401) showToast((r && r.json && r.json.error) || "Could not save the logo.", "error");
+                return;
+            }
+            applyServerData(r.json.data);
+            refreshLocalWorkspaceData();
+            showToast(okMessage, 'success');
         }
 
         function showLoading(text) {
