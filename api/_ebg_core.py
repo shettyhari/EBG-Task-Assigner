@@ -54,8 +54,20 @@ TASK_CLIENT_FIELDS = {
 URL_FIELDS = {"contentDriveUrl", "submissionDriveUrl"}
 MEMBER_SELF_FIELDS = {"displayName", "phone"}
 MEMBER_ADMIN_FIELDS = {"displayName", "phone", "role", "department", "accountStatus"}
-# Projects are the departments, plus "all" for workspace-wide messages
-MESSAGE_PROJECTS = {"all", "Performance Marketing", "Graphic Designing", "Web Developer"}
+# Projects: Admins can add, edit and remove them. The first three ids match the original
+# departments, so tasks created before project management keep working.
+DEFAULT_PROJECTS = [
+    {"id": "Performance Marketing", "name": "Performance Marketing", "color": "#4573D2", "icon": "trending-up",
+     "desc": "Paid search and social campaigns, SQR audits, launches and client ROAS tracking."},
+    {"id": "Graphic Designing", "name": "Graphic Designing", "color": "#E8384F", "icon": "palette",
+     "desc": "Reels, carousels, statics and creative assets with Drive briefs and submissions."},
+    {"id": "Web Developer", "name": "Web Development", "color": "#1F9F84", "icon": "code-2",
+     "desc": "Landing pages, CRO experiments, site speed and front-end implementation."},
+]
+PROJECT_COLORS = ["#4573D2", "#E8384F", "#1F9F84", "#F06A6A", "#F1BD6C", "#5DA283", "#9E6FD4", "#E87B2F", "#6D6E6F", "#B36BD4"]
+PROJECT_ICONS = ["trending-up", "palette", "code-2", "megaphone", "briefcase", "rocket", "target", "globe",
+                 "camera", "video", "pen-tool", "shopping-bag", "users", "layers", "star", "chart-column"]
+MAX_PROJECT_NAME = 60
 MAX_MESSAGES = 2000
 # Brands offered when creating tasks; Admins can add, rename and remove them
 DEFAULT_BRANDS = ["EBG Performance", "EBG Retail", "Brand Alpha", "Brand Beta", "Brand Gamma"]
@@ -96,6 +108,11 @@ def normalize_data(data):
     data["members"] = [m for m in data["members"] if isinstance(m, dict)]
     data["tasks"] = [t for t in data["tasks"] if isinstance(t, dict)]
     data["messages"] = [m for m in data["messages"] if isinstance(m, dict)]
+    if "projects" in data:
+        data["projects"] = [p for p in data["projects"] if isinstance(p, dict) and p.get("id") and p.get("name")] \
+            if isinstance(data["projects"], list) else []
+        if not data["projects"]:
+            del data["projects"]  # fall back to the default projects
     if "brands" in data:
         data["brands"] = [b for b in data["brands"] if isinstance(b, dict) and b.get("id") and b.get("name")] \
             if isinstance(data["brands"], list) else []
@@ -112,6 +129,42 @@ def clean_mentions(data, raw, text):
             seen.add(uid)
             out.append({"uid": uid, "name": member.get("displayName", "")})
     return out[:20]
+
+
+def project_list(data):
+    """The workspace's projects. Workspaces created before project management start with the defaults."""
+    if not isinstance(data.get("projects"), list):
+        data["projects"] = [dict(p) for p in DEFAULT_PROJECTS]
+    return data["projects"]
+
+
+def project_ids(data):
+    return {p["id"] for p in project_list(data)}
+
+
+def clean_project_fields(data, raw, ignore_id=None, partial=False):
+    out = {}
+    if not partial or "name" in raw:
+        name = re.sub(r"\s+", " ", str(raw.get("name") or "")).strip()
+        if not name:
+            raise ApiError(400, "Project name cannot be empty.")
+        if len(name) > MAX_PROJECT_NAME:
+            raise ApiError(400, f"Project name must be {MAX_PROJECT_NAME} characters or fewer.")
+        if name.lower() == "all work":
+            raise ApiError(400, "Please choose a different project name.")
+        for p in project_list(data):
+            if p["id"] != ignore_id and p["name"].lower() == name.lower():
+                raise ApiError(400, f'A project called "{p["name"]}" already exists.')
+        out["name"] = name
+    if not partial or "color" in raw:
+        color = str(raw.get("color") or "").upper()
+        out["color"] = color if color in PROJECT_COLORS else PROJECT_COLORS[len(project_list(data)) % len(PROJECT_COLORS)]
+    if not partial or "icon" in raw:
+        icon = str(raw.get("icon") or "")
+        out["icon"] = icon if icon in PROJECT_ICONS else "layers"
+    if not partial or "desc" in raw:
+        out["desc"] = clean_text(raw.get("desc"), 300).strip()
+    return out
 
 
 def brand_slug(name):
@@ -479,6 +532,7 @@ def view_for(data, is_admin):
         "tasks": data["tasks"],
         "messages": data.get("messages", []),
         "brands": [dict(b) for b in brand_list(data)],
+        "projects": [dict(p) for p in project_list(data)],
         "users": {e: public_user(u) for e, u in data["users"].items() if isinstance(u, dict)} if is_admin else {},
     }
 
@@ -1041,6 +1095,38 @@ class Api:
                 if rec["status"] == "suspended":
                     revoke.add(email)
 
+        # Projects (Admin only)
+        if any(k in patch for k in ("addProject", "updateProject", "deleteProject")):
+            if not ctx.is_admin:
+                raise ApiError(403, "Only an Admin can manage projects.")
+            projects = project_list(data)
+            if isinstance(patch.get("addProject"), dict):
+                fields = clean_project_fields(data, patch["addProject"])
+                project_id = "prj_" + secrets.token_hex(5)
+                projects.append({"id": project_id, **fields, "createdAt": now_iso(), "createdBy": ctx.name})
+                res.created_project = project_id
+            if isinstance(patch.get("updateProject"), dict):
+                target = next((p for p in projects if p["id"] == patch["updateProject"].get("id")), None)
+                if not target:
+                    raise ApiError(404, "That project no longer exists.")
+                target.update(clean_project_fields(data, patch["updateProject"], ignore_id=target["id"], partial=True))
+            if isinstance(patch.get("deleteProject"), dict):
+                target = next((p for p in projects if p["id"] == patch["deleteProject"].get("id")), None)
+                if target:
+                    if len(projects) == 1:
+                        raise ApiError(400, "Keep at least one project so tasks have a home.")
+                    in_use = [t for t in data["tasks"] if t.get("tag") == target["id"]]
+                    move_to = patch["deleteProject"].get("moveTo")
+                    if in_use:
+                        if move_to == target["id"] or move_to not in project_ids(data):
+                            raise ApiError(400, f'"{target["name"]}" has {len(in_use)} task(s). Choose a project to move them to.')
+                        for t in in_use:
+                            t["tag"] = move_to
+                    for m in data["messages"]:
+                        if m.get("project") == target["id"]:
+                            m["project"] = move_to if move_to in project_ids(data) and move_to != target["id"] else "all"
+                    data["projects"] = [p for p in projects if p is not target]
+
         # Brands (Admin only)
         if any(k in patch for k in ("addBrand", "renameBrand", "deleteBrand")):
             if not ctx.is_admin:
@@ -1084,6 +1170,9 @@ class Api:
                     delegate = find_member(data, uid=fields["delegatedToUid"])
                     fields["delegatedTo"] = delegate.get("displayName", "") if delegate else ""
                 existing = find_task(data, raw["id"])
+                if "tag" in fields:
+                    if fields["tag"] not in project_ids(data) and not (existing and existing.get("tag") == fields["tag"]):
+                        raise ApiError(400, "That project no longer exists. Pick another project.")
                 if "brand" in fields:
                     allowed = {b["name"] for b in brand_list(data)}
                     if fields["brand"] not in allowed and not (existing and existing.get("brand") == fields["brand"]):
@@ -1104,7 +1193,7 @@ class Api:
                     task = {
                         "id": raw["id"], "code": next_task_code(data), "orgId": ORG_ID,
                         "title": "", "description": "", "brand": (brand_list(data) or [{"name": ""}])[0]["name"], "format": "General Deliverable",
-                        "tag": "Performance Marketing", "priority": "Medium", "dueDate": "",
+                        "tag": project_list(data)[0]["id"] if project_list(data) else "", "priority": "Medium", "dueDate": "",
                         "assigneeId": ctx.uid, "assigneeName": ctx.name,
                         "contentDriveUrl": "", "submissionDriveUrl": "",
                         "delegatedBy": "", "delegatedTo": "", "delegatedToUid": "", "delegatedAt": "", "delegationNote": "",
@@ -1137,7 +1226,7 @@ class Api:
         if isinstance(message, dict):
             project = str(message.get("project") or "all")
             text = clean_text(message.get("text"), 4000).strip()
-            if project not in MESSAGE_PROJECTS:
+            if project != "all" and project not in project_ids(data):
                 raise ApiError(400, "Unknown project for this message.")
             if not text:
                 raise ApiError(400, "Message is empty.")

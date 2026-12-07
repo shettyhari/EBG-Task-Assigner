@@ -317,6 +317,9 @@
                     <button id="menu-btn-admin-manage" onclick="openAdminUserManagementModal()" class="hidden w-full px-4 py-2 text-left text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 flex items-center gap-2.5 border-b border-[#E4E4E7] dark:border-[#27272A]">
                         <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Manage Team &amp; Logins
                     </button>
+                    <button id="menu-btn-settings" onclick="navigate('settings')" class="hidden w-full px-4 py-2 text-left text-xs font-semibold text-[#18181B] dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 border-b border-[#E4E4E7] dark:border-[#27272A]">
+                        <i data-lucide="settings" class="w-3.5 h-3.5"></i> Settings
+                    </button>
                     <button id="menu-btn-brands" onclick="openBrandManager()" class="hidden w-full px-4 py-2 text-left text-xs font-medium text-[#18181B] dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 border-b border-[#E4E4E7] dark:border-[#27272A]">
                         <i data-lucide="tags" class="w-3.5 h-3.5"></i> Manage Brands
                     </button>
@@ -347,10 +350,11 @@
                     <button onclick="navigate('creatives')" id="nav-creatives" class="nav-item"><i data-lucide="clapperboard" class="w-4 h-4"></i><span>Creatives &amp; Reels</span></button>
                     <button onclick="navigate('team')" id="nav-team" class="nav-item"><i data-lucide="users" class="w-4 h-4"></i><span>People</span></button>
                     <button onclick="openProject('all', 'dashboard')" id="nav-reporting" class="nav-item"><i data-lucide="chart-column" class="w-4 h-4"></i><span>Reporting</span></button>
+                    <button onclick="navigate('settings')" id="nav-settings" class="nav-item hidden"><i data-lucide="settings" class="w-4 h-4"></i><span>Settings</span></button>
                 </nav>
                 <div class="px-5 mt-5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 flex items-center justify-between">
                     <span>Projects</span>
-                    <button onclick="openCreateTaskModal()" class="p-0.5 rounded hover:bg-white/10 text-zinc-400" title="Add a task"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                    <button onclick="sidebarAddProject()" class="p-0.5 rounded hover:bg-white/10 text-zinc-400" title="Add"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
                 </div>
                 <nav id="sidebar-projects" class="px-2.5 space-y-0.5 text-sm"></nav>
                 <div class="flex-1"></div>
@@ -448,7 +452,10 @@
                 <section id="screen-projects" class="screen hidden px-6 lg:px-8 py-6 space-y-4">
                     <div class="flex items-center justify-between">
                         <h1 class="text-2xl font-medium text-zinc-900 dark:text-white">Projects</h1>
-                        <button onclick="openCreateTaskModal()" class="px-3 py-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800">Add task</button>
+                        <div class="flex items-center gap-2">
+                            <button onclick="openCreateTaskModal()" class="px-3 py-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800">Add task</button>
+                            <button id="projects-new-btn" onclick="openProjectEditor()" class="hidden px-3 py-1.5 rounded-md bg-[#111113] dark:bg-white text-white dark:text-[#111113] text-sm font-medium flex items-center gap-1.5"><i data-lucide="plus" class="w-3.5 h-3.5"></i> New project</button>
+                        </div>
                     </div>
                     <div class="relative">
                         <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-2.5"></i>
@@ -889,6 +896,67 @@
                 </section>
                 </div>
 
+                <!-- SETTINGS (Admins) -->
+                <section id="screen-settings" class="screen hidden">
+                    <div class="px-6 lg:px-8 pt-6 border-b border-zinc-200 dark:border-zinc-800">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center"><i data-lucide="settings" class="w-5 h-5"></i></div>
+                            <div>
+                                <h1 class="text-xl font-medium text-zinc-900 dark:text-white">Settings</h1>
+                                <p class="text-xs text-zinc-500">Workspace settings. Only Admins can see and change these.</p>
+                            </div>
+                        </div>
+                        <nav class="flex gap-5 mt-4 text-sm">
+                            <button onclick="setSettingsTab('projects')" id="stab-projects" class="ptab">Projects</button>
+                            <button onclick="setSettingsTab('brands')" id="stab-brands" class="ptab">Brands</button>
+                            <button onclick="setSettingsTab('team')" id="stab-team" class="ptab">Team &amp; logins</button>
+                            <button onclick="setSettingsTab('data')" id="stab-data" class="ptab">Data export</button>
+                        </nav>
+                    </div>
+                    <div class="px-6 lg:px-8 py-6 max-w-5xl">
+                        <div id="spanel-projects" class="spanel space-y-4">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <h2 class="text-base font-medium text-zinc-900 dark:text-white">Projects</h2>
+                                    <p class="text-xs text-zinc-500">Projects appear in the sidebar, on Home, in the task form and in filters.</p>
+                                </div>
+                                <button onclick="openProjectEditor()" class="px-3.5 py-2 rounded-lg bg-[#111113] dark:bg-white text-white dark:text-[#111113] text-xs font-semibold flex items-center gap-1.5 shrink-0"><i data-lucide="plus" class="w-3.5 h-3.5"></i> New project</button>
+                            </div>
+                            <div id="settings-projects" class="widget divide-y divide-zinc-100 dark:divide-zinc-800"></div>
+                        </div>
+                        <div id="spanel-brands" class="spanel hidden space-y-4">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <h2 class="text-base font-medium text-zinc-900 dark:text-white">Brands</h2>
+                                    <p class="text-xs text-zinc-500">Brands offered when creating tasks. Renaming updates existing tasks.</p>
+                                </div>
+                                <button onclick="openBrandManager()" class="px-3.5 py-2 rounded-lg bg-[#111113] dark:bg-white text-white dark:text-[#111113] text-xs font-semibold flex items-center gap-1.5 shrink-0"><i data-lucide="tags" class="w-3.5 h-3.5"></i> Add or edit brands</button>
+                            </div>
+                            <div id="settings-brands" class="widget divide-y divide-zinc-100 dark:divide-zinc-800"></div>
+                        </div>
+                        <div id="spanel-team" class="spanel hidden space-y-4">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <h2 class="text-base font-medium text-zinc-900 dark:text-white">Team &amp; logins</h2>
+                                    <p class="text-xs text-zinc-500">Add people, change roles, reset passwords and suspend access.</p>
+                                </div>
+                                <button onclick="openAdminUserManagementModal()" class="px-3.5 py-2 rounded-lg bg-[#111113] dark:bg-white text-white dark:text-[#111113] text-xs font-semibold flex items-center gap-1.5 shrink-0"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Manage team &amp; logins</button>
+                            </div>
+                            <div id="settings-team" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                        </div>
+                        <div id="spanel-data" class="spanel hidden space-y-4">
+                            <div>
+                                <h2 class="text-base font-medium text-zinc-900 dark:text-white">Data export</h2>
+                                <p class="text-xs text-zinc-500">Download every task as a spreadsheet (CSV, opens in Excel or Google Sheets).</p>
+                            </div>
+                            <div class="widget p-5 flex items-center justify-between gap-3">
+                                <div class="text-sm text-zinc-700 dark:text-zinc-200"><span id="settings-task-count">0</span> tasks across all projects</div>
+                                <button onclick="exportAllTasksToCSV()" class="px-3.5 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Download all tasks</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- SEARCH -->
                 <section id="screen-search" class="screen hidden px-6 lg:px-8 py-6 max-w-4xl space-y-5">
                     <h1 class="text-xl font-medium text-zinc-900 dark:text-white">Search results for "<span id="search-query"></span>"</h1>
@@ -1200,6 +1268,10 @@
                     <div>
                         <label class="block text-[11px] font-semibold text-[#71717A] mb-1">Due Date</label>
                         <input type="date" id="detail-due-input" onchange="updateTaskFieldFromDrawer('dueDate', this.value)" class="w-full px-3 py-1.5 rounded-lg border border-[#D4D4D8] dark:border-[#3F3F46] text-xs font-semibold bg-white dark:bg-[#111113] text-[#18181B] dark:text-white outline-none">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-semibold text-[#71717A] mb-1">Project</label>
+                        <select id="detail-project-select" onchange="updateTaskFieldFromDrawer('tag', this.value)" class="w-full px-3 py-1.5 rounded-lg border border-[#D4D4D8] dark:border-[#3F3F46] text-xs font-semibold bg-white dark:bg-[#111113] text-[#18181B] dark:text-white outline-none"></select>
                     </div>
                 </div>
 
@@ -1645,6 +1717,65 @@
         </div>
     </div>
 
+
+    <!-- Project editor (Admins) -->
+    <div id="project-editor-modal" class="hidden fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <form onsubmit="saveProjectEditor(event)" class="bg-white dark:bg-[#111113] w-full max-w-md rounded-xl border border-[#E4E4E7] dark:border-[#27272A] shadow-xl">
+            <div class="px-5 py-4 border-b border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-between">
+                <h3 id="project-editor-title" class="text-sm font-bold text-[#18181B] dark:text-white">New project</h3>
+                <button type="button" onclick="closeProjectEditor()" class="p-1 rounded text-[#71717A] hover:text-[#18181B] dark:hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="project-editor-id">
+                <div class="flex items-center gap-3">
+                    <span id="project-editor-preview" class="w-10 h-10 rounded-lg flex items-center justify-center text-white shrink-0"></span>
+                    <div class="flex-1">
+                        <label for="project-editor-name" class="block text-xs font-semibold text-[#18181B] dark:text-zinc-300 mb-1">Project name *</label>
+                        <input id="project-editor-name" type="text" required maxlength="60" placeholder="e.g. SEO & Content" class="w-full px-3 py-2 rounded-lg border border-[#D4D4D8] dark:border-[#3F3F46] bg-white dark:bg-[#18181B] text-sm outline-none focus:border-[#111113]">
+                    </div>
+                </div>
+                <div>
+                    <label for="project-editor-desc" class="block text-xs font-semibold text-[#18181B] dark:text-zinc-300 mb-1">Description</label>
+                    <textarea id="project-editor-desc" rows="2" maxlength="300" placeholder="What this project covers" class="w-full px-3 py-2 rounded-lg border border-[#D4D4D8] dark:border-[#3F3F46] bg-white dark:bg-[#18181B] text-sm outline-none focus:border-[#111113] resize-y"></textarea>
+                </div>
+                <div>
+                    <div class="text-xs font-semibold text-[#18181B] dark:text-zinc-300 mb-1.5">Colour</div>
+                    <div id="project-editor-colors" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div>
+                    <div class="text-xs font-semibold text-[#18181B] dark:text-zinc-300 mb-1.5">Icon</div>
+                    <div id="project-editor-icons" class="grid grid-cols-8 gap-1.5"></div>
+                </div>
+            </div>
+            <div class="px-5 py-3 border-t border-[#E4E4E7] dark:border-[#27272A] flex justify-end gap-2">
+                <button type="button" onclick="closeProjectEditor()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">Cancel</button>
+                <button type="submit" id="project-editor-save" class="px-3.5 py-1.5 rounded-lg bg-[#111113] dark:bg-white text-white dark:text-[#111113] text-xs font-semibold">Create project</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Delete project (Admins) -->
+    <div id="project-delete-modal" class="hidden fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#111113] w-full max-w-md rounded-xl border border-[#E4E4E7] dark:border-[#27272A] shadow-xl">
+            <div class="px-5 py-4 border-b border-[#E4E4E7] dark:border-[#27272A]">
+                <h3 class="text-sm font-bold text-[#18181B] dark:text-white">Delete project</h3>
+            </div>
+            <div class="p-5 space-y-3 text-sm text-zinc-700 dark:text-zinc-200">
+                <input type="hidden" id="project-delete-id">
+                <p id="project-delete-text"></p>
+                <div id="project-delete-move-group">
+                    <label for="project-delete-move" class="block text-xs font-semibold text-[#18181B] dark:text-zinc-300 mb-1">Move its tasks and messages to</label>
+                    <select id="project-delete-move" class="w-full px-3 py-2 rounded-lg border border-[#D4D4D8] dark:border-[#3F3F46] bg-white dark:bg-[#18181B] text-sm outline-none"></select>
+                </div>
+                <p class="text-xs text-rose-600">This cannot be undone.</p>
+            </div>
+            <div class="px-5 py-3 border-t border-[#E4E4E7] dark:border-[#27272A] flex justify-end gap-2">
+                <button type="button" onclick="closeProjectDelete()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">Cancel</button>
+                <button type="button" onclick="confirmProjectDelete()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Delete project</button>
+            </div>
+        </div>
+    </div>
+
     <script type="module">
         // EBG Task Assigner client. All data lives on server.py; this page talks to its /api endpoints.
 
@@ -1771,7 +1902,7 @@
         }
         function clearLocalSessionCache() {
             setSessionToken('');
-            ['current_user', 'current_profile', 'registered_users', 'org_members', 'org_tasks', 'org_messages', 'org_brands', 'organizations']
+            ['current_user', 'current_profile', 'registered_users', 'org_members', 'org_tasks', 'org_messages', 'org_brands', 'org_projects', 'organizations']
                 .forEach(k => localStorage.removeItem(`ebg_prod_${k}`));
         }
 
@@ -1819,6 +1950,7 @@
             if (Array.isArray(data.tasks)) setLocalStore('org_tasks', data.tasks);
             if (Array.isArray(data.messages)) setLocalStore('org_messages', data.messages);
             if (Array.isArray(data.brands)) setLocalStore('org_brands', data.brands);
+            if (Array.isArray(data.projects)) setLocalStore('org_projects', data.projects);
             setLocalStore('registered_users', (data.users && typeof data.users === 'object') ? data.users : {});
             // Pick up role/department changes an Admin made to the signed-in user
             if (currentUser && currentUserProfile && Array.isArray(data.members)) {
@@ -1968,9 +2100,9 @@
         }
         async function pollServer() {
             if (!currentUser || document.hidden) return;
-            const before = (localStorage.getItem('ebg_prod_org_tasks') || '') + (localStorage.getItem('ebg_prod_org_members') || '') + (localStorage.getItem('ebg_prod_org_messages') || '') + (localStorage.getItem('ebg_prod_org_brands') || '');
+            const before = (localStorage.getItem('ebg_prod_org_tasks') || '') + (localStorage.getItem('ebg_prod_org_members') || '') + (localStorage.getItem('ebg_prod_org_messages') || '') + (localStorage.getItem('ebg_prod_org_brands') || '') + (localStorage.getItem('ebg_prod_org_projects') || '');
             await syncFromServer();
-            const after = (localStorage.getItem('ebg_prod_org_tasks') || '') + (localStorage.getItem('ebg_prod_org_members') || '') + (localStorage.getItem('ebg_prod_org_messages') || '') + (localStorage.getItem('ebg_prod_org_brands') || '');
+            const after = (localStorage.getItem('ebg_prod_org_tasks') || '') + (localStorage.getItem('ebg_prod_org_members') || '') + (localStorage.getItem('ebg_prod_org_messages') || '') + (localStorage.getItem('ebg_prod_org_brands') || '') + (localStorage.getItem('ebg_prod_org_projects') || '');
             if (currentUser && before !== after) refreshLocalWorkspaceData();
         }
         document.addEventListener('visibilitychange', () => {
@@ -2145,6 +2277,8 @@
             orgTasks = getLocalStore('org_tasks', []);
             orgMessages = getLocalStore('org_messages', []);
             orgBrands = getLocalStore('org_brands', []);
+            orgProjects = getLocalStore('org_projects', []);
+            rebuildProjects();
             orgTasks.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
             syncAfterDataChange();
         }
@@ -2154,6 +2288,7 @@
             if (teamCountEl) teamCountEl.textContent = orgMembers.length;
             populateMemberDropdowns();
             populateBrandSelects();
+            populateProjectSelects();
             renderAll();
 
             if (activeDetailTaskId) {
@@ -2240,7 +2375,7 @@
         function updateScopeAndBanner(filtered) {
             const deptEl = document.getElementById('header-dept-filter');
             const dept = deptEl ? deptEl.value : 'all';
-            const deptText = dept === 'all' ? 'All listed departments' : dept;
+            const deptText = dept === 'all' ? 'All projects' : projectName(dept);
             const headingEl = document.getElementById('scope-summary-heading');
             if (headingEl) {
                 headingEl.textContent = `${deptText} · ${currentUserProfile?.orgName || 'Workspace'} (${filtered.length} tasks)`;
@@ -3064,7 +3199,8 @@
             const delBtn = document.getElementById('btn-delete-task');
             if (delBtn) delBtn.classList.toggle('hidden', !(isCurrentUserAdmin() || task.createdBy === currentUser?.uid));
             document.getElementById('detail-code').textContent = task.code || 'EBG-001';
-            document.getElementById('detail-tag').textContent = task.tag || 'General';
+            document.getElementById('detail-tag').textContent = projectName(task.tag);
+            populateProjectSelects();
             const brandEl = document.getElementById('detail-brand');
             if (brandEl) brandEl.textContent = task.brand || 'EBG Performance';
             const formatEl = document.getElementById('detail-format');
@@ -3358,7 +3494,7 @@
 
         async function updateTaskFieldFromDrawer(field, value) {
             if (!activeDetailTaskId) return;
-            if (await patchTaskById(activeDetailTaskId, { [field]: value })) showToast(`Updated ${field}`, "success");
+            if (await patchTaskById(activeDetailTaskId, { [field]: value })) showToast(`Updated ${field === 'tag' ? 'project' : field}`, "success");
         }
 
         async function updateTaskAssigneeFromDrawer(newUid) {
@@ -3604,7 +3740,7 @@
             const csvLines = [headers.join(',')];
             rows.forEach(t => {
                 csvLines.push([
-                    t.code, t.title, t.brand || 'EBG Performance', t.format || 'Standard Deliverable', t.tag,
+                    t.code, t.title, t.brand || 'EBG Performance', t.format || 'Standard Deliverable', projectName(t.tag),
                     t.assigneeName, t.delegatedTo, t.priority, t.status, t.contentDriveUrl, t.submissionDriveUrl,
                     t.scheduledDate, t.dueDate, t.createdByName
                 ].map(csvCell).join(','));
@@ -3961,9 +4097,10 @@
         // =====================================================================
         // WORKSPACE SHELL: navigation, Home, My tasks, Inbox, Projects, Search
         // =====================================================================
-        const PROJECTS = [
-            { id: 'all', name: 'All work', color: '#6D6E6F', icon: 'layers',
-              desc: 'Every task across Performance Marketing, Graphic Designing and Web Development.' },
+        const ALL_PROJECT = { id: 'all', name: 'All work', color: '#6D6E6F', icon: 'layers',
+                              desc: 'Every task across all projects.' };
+        // Used until the server's list arrives (same ids as the original departments)
+        const DEFAULT_PROJECTS = [
             { id: 'Performance Marketing', name: 'Performance Marketing', color: '#4573D2', icon: 'trending-up',
               desc: 'Paid search and social campaigns, SQR audits, launches and client ROAS tracking.' },
             { id: 'Graphic Designing', name: 'Graphic Designing', color: '#E8384F', icon: 'palette',
@@ -3971,6 +4108,7 @@
             { id: 'Web Developer', name: 'Web Development', color: '#1F9F84', icon: 'code-2',
               desc: 'Landing pages, CRO experiments, site speed and front-end implementation.' }
         ];
+        let PROJECTS = [ALL_PROJECT, ...DEFAULT_PROJECTS];
         const PROJECT_STATUSES = ['Scheduled', 'To Do', 'In Progress', 'In Review', 'Done'];
         const AVATAR_COLORS = ['#F06A6A', '#F1BD6C', '#5DA283', '#4573D2', '#9E6FD4', '#E8384F', '#1F9F84', '#E87B2F', '#6D6E6F', '#B36BD4'];
 
@@ -3981,6 +4119,7 @@
         let homeTaskTab = 'upcoming';
         let calendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         let orgMessages = [];
+        let orgProjects = [];
 
         Object.assign(window, {
             navigate, openProject, setProjectTab, setHomeTaskTab, quickAddMyTask, toggleTaskComplete,
@@ -4061,6 +4200,10 @@
 
         // ---- navigation ----
         function navigate(screen) {
+            if (screen === 'settings' && !isCurrentUserAdmin()) {
+                showToast("Settings are only available to Admins.", "error");
+                screen = 'home';
+            }
             if (screen !== 'search') {
                 const gs = document.getElementById('global-search');
                 if (gs && gs.value && document.activeElement !== gs) gs.value = '';
@@ -4143,10 +4286,11 @@
             else if (activeScreen === 'projects') renderProjectsBrowse();
             else if (activeScreen === 'project') renderProjectView();
             else if (activeScreen === 'search') renderSearch();
+            else if (activeScreen === 'settings') renderSettings();
         }
 
         function renderSidebar() {
-            ['home', 'inbox', 'mytasks', 'projects', 'creatives', 'team'].forEach(s => {
+            ['home', 'inbox', 'mytasks', 'projects', 'creatives', 'team', 'settings'].forEach(s => {
                 document.getElementById(`nav-${s}`)?.classList.toggle('active', activeScreen === s);
             });
             document.getElementById('nav-reporting')?.classList.toggle('active', activeScreen === 'project' && activeProject === 'all' && activeProjectTab === 'dashboard');
@@ -4249,7 +4393,7 @@
             const title = (input?.value || '').trim();
             if (!title) return;
             const dept = currentUserProfile?.department;
-            const tag = PROJECTS.some(p => p.id === dept && p.id !== 'all') ? dept : 'Performance Marketing';
+            const tag = PROJECTS.some(p => p.id === dept && p.id !== 'all') ? dept : (PROJECTS.find(p => p.id !== 'all')?.id || '');
             const id = newClientId('tsk');
             input.value = '';
             const ok = await syncToServer({ tasks: [{ id, title, assigneeId: currentUser.uid, dueDate: todayStr(), tag, priority: 'Medium', status: 'To Do', format: 'General Deliverable' }] });
@@ -4679,7 +4823,7 @@
             const box = document.getElementById('search-results');
             if (!box) return;
             if (!q) { box.innerHTML = ''; return; }
-            const tasks = orgTasks.filter(t => `${t.code} ${t.title} ${t.description} ${t.assigneeName} ${t.brand} ${t.tag}`.toLowerCase().includes(q)).slice(0, 40);
+            const tasks = orgTasks.filter(t => `${t.code} ${t.title} ${t.description} ${t.assigneeName} ${t.brand} ${projectName(t.tag)}`.toLowerCase().includes(q)).slice(0, 40);
             const people = orgMembers.filter(m => `${m.displayName} ${m.email} ${m.role} ${m.department}`.toLowerCase().includes(q)).slice(0, 12);
             const msgs = orgMessages.filter(m => `${m.text} ${m.author}`.toLowerCase().includes(q)).slice(0, 12);
             const section = (title, html) => `<div><h2 class="text-sm font-semibold text-zinc-500 mb-2">${title}</h2>${html}</div>`;
@@ -4976,6 +5120,217 @@
             return (item?.mentions || []).some(m => m.uid === currentUser?.uid);
         }
 
+
+        // =====================================================================
+        // SETTINGS (Admins): projects, brands, team, data export
+        // =====================================================================
+        const PROJECT_COLORS = ['#4573D2', '#E8384F', '#1F9F84', '#F06A6A', '#F1BD6C', '#5DA283', '#9E6FD4', '#E87B2F', '#6D6E6F', '#B36BD4'];
+        const PROJECT_ICONS = ['trending-up', 'palette', 'code-2', 'megaphone', 'briefcase', 'rocket', 'target', 'globe',
+                               'camera', 'video', 'pen-tool', 'shopping-bag', 'users', 'layers', 'star', 'chart-column'];
+        let settingsTab = 'projects';
+        let editorColor = PROJECT_COLORS[0];
+        let editorIcon = 'layers';
+
+        Object.assign(window, {
+            setSettingsTab, openProjectEditor, closeProjectEditor, saveProjectEditor, pickEditorColor, pickEditorIcon,
+            openProjectDelete, closeProjectDelete, confirmProjectDelete, exportAllTasksToCSV, sidebarAddProject
+        });
+
+        function rebuildProjects() {
+            const list = (orgProjects && orgProjects.length) ? orgProjects : DEFAULT_PROJECTS;
+            PROJECTS = [ALL_PROJECT, ...list.map(p => ({ ...p, desc: p.desc || '' }))];
+            if (activeProject !== 'all' && !PROJECTS.some(p => p.id === activeProject)) activeProject = 'all';
+        }
+
+        function projectName(id) {
+            return PROJECTS.find(p => p.id === id)?.name || id || 'General';
+        }
+
+        // Task form, drawer and the (hidden) project filter list the managed projects
+        function populateProjectSelects() {
+            const real = PROJECTS.filter(p => p.id !== 'all');
+            const fill = (sel, withAll) => {
+                if (!sel) return;
+                const keep = sel.value;
+                sel.innerHTML = '';
+                if (withAll) sel.add(new Option('All projects', 'all'));
+                real.forEach(p => sel.add(new Option(p.name, p.id)));
+                if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+            };
+            fill(document.getElementById('task-tag'), false);
+            fill(document.getElementById('header-dept-filter'), true);
+            const drawer = document.getElementById('detail-project-select');
+            if (drawer) {
+                fill(drawer, false);
+                const task = orgTasks.find(t => t.id === activeDetailTaskId);
+                if (task) {
+                    if (task.tag && ![...drawer.options].some(o => o.value === task.tag)) drawer.add(new Option(task.tag, task.tag));
+                    drawer.value = task.tag || '';
+                }
+            }
+            const admin = isCurrentUserAdmin();
+            ['nav-settings', 'menu-btn-settings', 'projects-new-btn'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !admin));
+        }
+
+        function sidebarAddProject() {
+            if (isCurrentUserAdmin()) openProjectEditor();
+            else openCreateTaskModal();
+        }
+
+        function setSettingsTab(tab) {
+            settingsTab = tab;
+            renderSettings();
+            lucide.createIcons();
+        }
+
+        function renderSettings() {
+            if (!isCurrentUserAdmin()) return;
+            document.querySelectorAll('[id^="stab-"]').forEach(el => el.classList.toggle('active', el.id === `stab-${settingsTab}`));
+            document.querySelectorAll('.spanel').forEach(el => el.classList.toggle('hidden', el.id !== `spanel-${settingsTab}`));
+
+            const projBox = document.getElementById('settings-projects');
+            if (projBox) {
+                projBox.innerHTML = PROJECTS.filter(p => p.id !== 'all').map(p => {
+                    const tasks = orgTasks.filter(t => t.tag === p.id);
+                    const open = tasks.filter(t => t.status !== 'Done').length;
+                    return `<div class="px-4 py-3 flex items-center gap-3">
+                        ${projectIconHtml(p, 34)}
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-medium text-zinc-900 dark:text-white truncate">${escapeHtml(p.name)}</div>
+                            <div class="text-xs text-zinc-500 truncate">${escapeHtml(p.desc || 'No description')}</div>
+                        </div>
+                        <div class="hidden sm:block text-xs text-zinc-500 w-28 text-right">${open} open &middot; ${tasks.length} total</div>
+                        <button onclick="openProject(${jsArg(p.id)}, 'overview')" class="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800" title="Open project"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="openProjectEditor(${jsArg(p.id)})" class="p-1.5 rounded-md text-zinc-500 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800" title="Edit project"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="openProjectDelete(${jsArg(p.id)})" class="p-1.5 rounded-md text-zinc-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950" title="Delete project"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>`;
+                }).join('');
+            }
+
+            const brandBox = document.getElementById('settings-brands');
+            if (brandBox) {
+                brandBox.innerHTML = orgBrands.map(b => {
+                    const count = orgTasks.filter(t => t.brand === b.name).length;
+                    return `<div class="px-4 py-2.5 flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-md flex items-center justify-center text-white text-[10px] font-bold shrink-0" style="background:${avatarColor(b.id)}">${escapeHtml(getInitials(b.name))}</span>
+                        <span class="flex-1 text-sm text-zinc-900 dark:text-white">${escapeHtml(b.name)}</span>
+                        <span class="text-xs text-zinc-500">${count} task${count === 1 ? '' : 's'}</span>
+                    </div>`;
+                }).join('') || '<p class="px-4 py-6 text-sm text-zinc-500 text-center">No brands yet.</p>';
+            }
+
+            const teamBox = document.getElementById('settings-team');
+            if (teamBox) {
+                const suspended = orgMembers.filter(m => m.accountStatus === 'suspended').length;
+                const admins = orgMembers.filter(m => m.role === 'Admin').length;
+                const stat = (label, value) => `<div class="widget p-4"><div class="text-[11px] text-zinc-500">${label}</div><div class="text-xl font-semibold text-zinc-900 dark:text-white mt-1">${value}</div></div>`;
+                teamBox.innerHTML = stat('Members', orgMembers.length) + stat('Admins', admins) + stat('Active', orgMembers.length - suspended) + stat('Suspended', suspended);
+            }
+
+            const count = document.getElementById('settings-task-count');
+            if (count) count.textContent = orgTasks.length;
+        }
+
+        // ---- project editor ----
+        function renderEditorPickers() {
+            const colors = document.getElementById('project-editor-colors');
+            if (colors) colors.innerHTML = PROJECT_COLORS.map(c => `<button type="button" onclick="pickEditorColor('${c}')" class="w-7 h-7 rounded-full ${c === editorColor ? 'ring-2 ring-offset-2 ring-zinc-900 dark:ring-white dark:ring-offset-zinc-900' : ''}" style="background:${c}" title="${c}"></button>`).join('');
+            const icons = document.getElementById('project-editor-icons');
+            if (icons) icons.innerHTML = PROJECT_ICONS.map(i => `<button type="button" onclick="pickEditorIcon('${i}')" class="h-9 rounded-md flex items-center justify-center border ${i === editorIcon ? 'border-zinc-900 dark:border-white bg-zinc-100 dark:bg-zinc-800' : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800'}" title="${i}"><i data-lucide="${i}" class="w-4 h-4 text-zinc-700 dark:text-zinc-200"></i></button>`).join('');
+            const preview = document.getElementById('project-editor-preview');
+            if (preview) { preview.style.background = editorColor; preview.innerHTML = `<i data-lucide="${editorIcon}" class="w-5 h-5"></i>`; }
+            lucide.createIcons();
+        }
+        function pickEditorColor(c) { editorColor = c; renderEditorPickers(); }
+        function pickEditorIcon(i) { editorIcon = i; renderEditorPickers(); }
+
+        function openProjectEditor(id) {
+            if (!isCurrentUserAdmin()) {
+                showToast("Only an Admin can manage projects.", "error");
+                return;
+            }
+            document.getElementById('user-dropdown-menu')?.classList.add('hidden');
+            const p = id ? PROJECTS.find(x => x.id === id) : null;
+            document.getElementById('project-editor-id').value = p ? p.id : '';
+            document.getElementById('project-editor-name').value = p ? p.name : '';
+            document.getElementById('project-editor-desc').value = p ? (p.desc || '') : '';
+            document.getElementById('project-editor-title').textContent = p ? `Edit ${p.name}` : 'New project';
+            document.getElementById('project-editor-save').textContent = p ? 'Save changes' : 'Create project';
+            editorColor = p ? p.color : PROJECT_COLORS[(PROJECTS.length - 1) % PROJECT_COLORS.length];
+            editorIcon = p ? p.icon : 'layers';
+            renderEditorPickers();
+            document.getElementById('project-editor-modal').classList.remove('hidden');
+            document.getElementById('project-editor-name').focus();
+        }
+        function closeProjectEditor() {
+            document.getElementById('project-editor-modal')?.classList.add('hidden');
+        }
+
+        async function saveProjectEditor(e) {
+            e.preventDefault();
+            const id = document.getElementById('project-editor-id').value;
+            const name = document.getElementById('project-editor-name').value.trim();
+            const desc = document.getElementById('project-editor-desc').value.trim();
+            if (!name) return;
+            const fields = { name, desc, color: editorColor, icon: editorIcon };
+            const before = new Set(PROJECTS.map(p => p.id));
+            const ok = await syncToServer(id ? { updateProject: { id, ...fields } } : { addProject: fields });
+            if (!ok) return;
+            closeProjectEditor();
+            showToast(id ? `Project "${name}" updated.` : `Project "${name}" created.`, 'success');
+            if (!id) {
+                const created = PROJECTS.find(p => !before.has(p.id));
+                if (created && activeScreen !== 'settings') openProject(created.id, 'overview');
+            }
+        }
+
+        // ---- delete project ----
+        function openProjectDelete(id) {
+            const p = PROJECTS.find(x => x.id === id);
+            if (!p) return;
+            const others = PROJECTS.filter(x => x.id !== 'all' && x.id !== id);
+            if (!others.length) {
+                showToast("Keep at least one project so tasks have a home.", "error");
+                return;
+            }
+            const taskCount = orgTasks.filter(t => t.tag === id).length;
+            const msgCount = orgMessages.filter(m => m.project === id).length;
+            document.getElementById('project-delete-id').value = id;
+            document.getElementById('project-delete-text').innerHTML = taskCount || msgCount
+                ? `<strong>${escapeHtml(p.name)}</strong> has ${taskCount} task${taskCount === 1 ? '' : 's'} and ${msgCount} message${msgCount === 1 ? '' : 's'}. They will be moved, not deleted.`
+                : `Delete <strong>${escapeHtml(p.name)}</strong>? It has no tasks or messages.`;
+            const sel = document.getElementById('project-delete-move');
+            sel.innerHTML = '';
+            others.forEach(o => sel.add(new Option(o.name, o.id)));
+            document.getElementById('project-delete-move-group').classList.toggle('hidden', !(taskCount || msgCount));
+            document.getElementById('project-delete-modal').classList.remove('hidden');
+        }
+        function closeProjectDelete() {
+            document.getElementById('project-delete-modal')?.classList.add('hidden');
+        }
+        async function confirmProjectDelete() {
+            const id = document.getElementById('project-delete-id').value;
+            const moveTo = document.getElementById('project-delete-move').value;
+            const name = projectName(id);
+            const ok = await syncToServer({ deleteProject: { id, moveTo } });
+            if (!ok) return;
+            closeProjectDelete();
+            showToast(`Project "${name}" deleted.`, 'info');
+        }
+
+        // ---- data export (every task, ignoring filters) ----
+        function exportAllTasksToCSV() {
+            const ids = ['header-dept-filter', 'header-member-filter', 'priority-filter', 'brand-filter', 'timeframe-filter', 'search-input'];
+            const saved = ids.map(id => document.getElementById(id)?.value);
+            const mine = filterOnlyMine, urgent = filterOnlyUrgent;
+            ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = id === 'search-input' ? '' : 'all'; });
+            filterOnlyMine = false; filterOnlyUrgent = false;
+            try { exportTasksToCSV(); } finally {
+                ids.forEach((id, i) => { const el = document.getElementById(id); if (el) el.value = saved[i]; });
+                filterOnlyMine = mine; filterOnlyUrgent = urgent;
+            }
+        }
+
         function showLoading(text) {
             document.getElementById('loading-text').textContent = text || "Loading...";
             document.getElementById('loading-overlay').classList.remove('hidden');
@@ -5075,7 +5430,7 @@
             let msg = `${firstName ? `Hi ${firstName}, ` : ''}🔔 *EBG Task Alert*` + nl + nl;
             msg += `📋 *Task ID*: ${task.code || 'EBG'}` + nl;
             msg += `📌 *Title*: ${task.title}` + nl;
-            msg += `🏢 *Department*: ${task.tag || 'General'}` + nl;
+            msg += `🏢 *Project*: ${projectName(task.tag)}` + nl;
             if (task.brand) msg += `🏷️ *Brand*: ${task.brand}` + nl;
             msg += `⚡ *Priority*: ${task.priority || 'Medium'}` + nl;
             msg += `📊 *Status*: ${task.status || 'To Do'}` + nl;
